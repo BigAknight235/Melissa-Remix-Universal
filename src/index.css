@@ -164,3 +164,34 @@ html[data-accent="slate"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* User-togglable Accessibility Modes */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-contrast="high"] {
+  filter: contrast(1.12);
+}
+
+html[data-contrast="high"] :is(button, a, input, select, textarea) {
+  border-color: rgb(51 65 85 / 0.85);
+}
+
+html[data-contrast="high"].dark :is(button, a, input, select, textarea) {
+  border-color: rgb(203 213 225 / 0.7);
+}
+
+:is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-blue-600, #2563eb);
+  outline-offset: 2px;
+}

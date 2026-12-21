@@ -6,17 +6,21 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   Smartphone,
+  Sparkles,
   Tablet,
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { AvatarCreatorView } from './AvatarCreatorView';
 import { CustomAvatarSection } from './CustomAvatarSection';
 import { MelissaAvatar2D } from './MelissaAvatar2D';
 import { PWAInstallButton } from './PWAInstallButton';
 import { VoiceStudioSection } from './VoiceStudioSection';
 import { AVATAR_PRESETS, getAvatarPreset } from '../constants/avatars';
 import {
+  resetToMelissaDefault,
   updatePreferences,
   updateUserProfileDisplayName,
   upsertDeviceContext,
@@ -31,12 +35,15 @@ import type {
   DetectedEnvironment,
   PersonaMode,
   PersonalityTone,
+  SavedAvatar,
   SyncedDevice,
   SystemConfig,
   TestingGround,
   UserPreferences,
   VerbosityLevel,
 } from '../types';
+
+type CustomizationSectionTab = 'avatar' | 'identity' | 'voice' | 'uploads' | 'schedule' | 'accessibility';
 
 interface CustomizationViewProps {
   uid: string;
@@ -45,6 +52,7 @@ interface CustomizationViewProps {
   preferences: UserPreferences;
   customVoices: CustomVoice[];
   customAvatars: CustomAvatar[];
+  savedAvatars: SavedAvatar[];
   devices: SyncedDevice[];
   environment: DetectedEnvironment;
   systemConfig: SystemConfig;
@@ -88,11 +96,14 @@ export function CustomizationView({
   preferences,
   customVoices,
   customAvatars,
+  savedAvatars,
   devices,
   environment,
   systemConfig,
   onOpenCompanionMode,
 }: CustomizationViewProps) {
+  const [sectionTab, setSectionTab] = useState<CustomizationSectionTab>('avatar');
+  const [confirmGlobalReset, setConfirmGlobalReset] = useState(false);
   const [assistantName, setAssistantName] = useState(preferences.assistantName);
   const [savingName, setSavingName] = useState(false);
   const [displayNameDraft, setDisplayNameDraft] = useState(userDisplayName);
@@ -268,17 +279,122 @@ export function CustomizationView({
     }
   };
 
+  const activeSavedAvatar = preferences.activeSavedAvatarId
+    ? savedAvatars.find((a) => a.id === preferences.activeSavedAvatarId) || null
+    : null;
+
+  const handleGlobalResetMelissa = async () => {
+    try {
+      await resetToMelissaDefault(uid);
+      setConfirmGlobalReset(false);
+      setNotice('Reset to default Melissa name, portrait, voice, and personality for your account.');
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Unable to reset to Melissa default.');
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {systemConfig.killSwitchActive && (
-        <div className="rounded-xl border border-red-300 dark:border-red-900 bg-red-50/70 dark:bg-red-950/30 p-5 text-sm text-red-800 dark:text-red-200">
+        <div className="rounded-xl border border-red-300 dark:border-red-900 bg-red-50/70 dark:bg-red-950/30 p-4 text-sm text-red-800 dark:text-red-200">
           {systemConfig.killSwitchReason ||
             `${preferences.assistantName} is currently paused by her creator.`}
         </div>
       )}
 
+      {/* Clean Section Navigation Tabs + Always-Visible Reset notice */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {(
+            [
+              { id: 'avatar', label: 'Avatar Studio' },
+              { id: 'identity', label: 'Identity & Persona' },
+              { id: 'voice', label: 'Voice Studio' },
+              { id: 'uploads', label: 'Uploads & Profile' },
+              { id: 'accessibility', label: 'Display & Access' },
+              { id: 'schedule', label: 'Schedule & Devices' },
+            ] as Array<{ id: CustomizationSectionTab; label: string }>
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSectionTab(tab.id)}
+              className={`min-h-[42px] px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap shrink-0 transition-colors ${
+                sectionTab === tab.id
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-400'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {sectionTab !== 'avatar' &&
+          (confirmGlobalReset ? (
+            <div className="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl px-2.5 py-1">
+              <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                Reset to Melissa?
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleGlobalResetMelissa()}
+                className="min-h-[34px] px-2.5 py-1 text-xs font-semibold text-white bg-amber-600 rounded-lg"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmGlobalReset(false)}
+                className="min-h-[34px] px-2 py-1 text-xs text-slate-600 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmGlobalReset(true)}
+              className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset to Melissa</span>
+            </button>
+          ))}
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-blue-800 dark:text-blue-200"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notice"
+            className="text-blue-600 dark:text-blue-400 hover:opacity-75"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Full Character Creator & Avatar Studio */}
+      {sectionTab === 'avatar' && (
+        <AvatarCreatorView
+          uid={uid}
+          preferences={preferences}
+          savedAvatars={savedAvatars}
+          customAvatars={customAvatars}
+          systemConfig={systemConfig}
+          onNotice={setNotice}
+        />
+      )}
+
       {/* 2D Face, Linked Voice Presets & Name */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+      {sectionTab === 'identity' && (
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg font-display font-semibold text-slate-900 dark:text-white">
@@ -293,8 +409,11 @@ export function CustomizationView({
             <MelissaAvatar2D
               avatarId={currentAvatarId}
               customAvatarUrl={activeCustomAvatar?.imageDataUrl}
+              customAvatarCrop={preferences.customAvatarCrop}
+              savedAvatar={activeSavedAvatar}
               expression="happy"
               assistantName={preferences.assistantName}
+              reducedMotion={Boolean(preferences.reducedMotion)}
               size="sm"
             />
             <div className="text-xs">
@@ -636,8 +755,10 @@ export function CustomizationView({
           <p className="text-xs text-blue-600 dark:text-blue-400">{notice}</p>
         )}
       </div>
+      )}
 
       {/* Voice Pitch, Speech Rate & Custom Voice Creation Studio */}
+      {sectionTab === 'voice' && (
       <VoiceStudioSection
         uid={uid}
         preferences={preferences}
@@ -646,8 +767,11 @@ export function CustomizationView({
         systemConfig={systemConfig}
         onNotice={setNotice}
       />
+      )}
 
       {/* Image Uploads & Custom Portrait Gallery */}
+      {sectionTab === 'uploads' && (
+      <>
       <CustomAvatarSection
         uid={uid}
         preferences={preferences}
@@ -659,7 +783,7 @@ export function CustomizationView({
       {/* Personal Profile, Bio & Custom Instructions */}
       <form
         onSubmit={handleSavePersonalProfile}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5"
       >
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -731,15 +855,172 @@ export function CustomizationView({
           <button
             type="submit"
             disabled={savingProfile}
-            className="px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors"
+            className="min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-colors"
           >
             {savingProfile ? 'Saving...' : 'Save Profile & Instructions'}
           </button>
         </div>
       </form>
+      </>
+      )}
+
+      {/* Accessibility, Readability & Motion Settings */}
+      {sectionTab === 'accessibility' && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600" />
+              <h3 className="text-base font-display font-semibold text-slate-900 dark:text-white">
+                Accessibility, Readability &amp; Display
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Saved privately to your account and applied instantly on desktop and phone.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+            <div className="py-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-900 dark:text-white">Larger Text</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Increases reading size across chats, menus, and forms for easier scanning.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-pressed={Boolean(preferences.largeText)}
+                onClick={() =>
+                  void safeUpdatePreferences(
+                    { largeText: !preferences.largeText },
+                    preferences.largeText ? 'Standard text size restored.' : 'Larger text enabled.'
+                  )
+                }
+                className={`min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.largeText
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {preferences.largeText ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="py-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-900 dark:text-white">High Contrast</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Boosts contrast and crisper borders on cards, buttons, and inputs.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-pressed={Boolean(preferences.highContrast)}
+                onClick={() =>
+                  void safeUpdatePreferences(
+                    { highContrast: !preferences.highContrast },
+                    preferences.highContrast ? 'Standard contrast restored.' : 'High contrast enabled.'
+                  )
+                }
+                className={`min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.highContrast
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {preferences.highContrast ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="py-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-900 dark:text-white">Reduced Motion</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Pauses avatar breathing/blinking loops and minimizes UI transitions.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-pressed={Boolean(preferences.reducedMotion)}
+                onClick={() =>
+                  void safeUpdatePreferences(
+                    { reducedMotion: !preferences.reducedMotion },
+                    preferences.reducedMotion ? 'Standard motion restored.' : 'Reduced motion enabled.'
+                  )
+                }
+                className={`min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.reducedMotion
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {preferences.reducedMotion ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-900 dark:text-white">Theme Mode</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Switch smoothly between Light and Dark appearance.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                {(['light', 'dark'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => void safeUpdatePreferences({ theme: t })}
+                    className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg capitalize transition-colors ${
+                      preferences.theme === t
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-blue-600" />
+                <div>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">Accent Color</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Matches highlights and primary buttons across your workspace.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {ACCENT_OPTIONS.map((accent) => {
+                  const active = currentAccent === accent.id;
+                  return (
+                    <button
+                      key={accent.id}
+                      type="button"
+                      aria-label={`Select ${accent.label} accent`}
+                      title={accent.label}
+                      onClick={() => void safeUpdatePreferences({ accentColor: accent.id })}
+                      className={`w-8 h-8 rounded-full transition-transform ${accent.swatchClass} ${
+                        active
+                          ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110'
+                          : 'opacity-80 hover:opacity-100 hover:scale-105'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Outside-App Companion, PWA & Scheduled Check-Ins */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      {sectionTab === 'schedule' && (
+      <>
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -993,6 +1274,8 @@ export function CustomizationView({
           ))}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

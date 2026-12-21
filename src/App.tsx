@@ -5,11 +5,13 @@ import {
   Brain,
   Calendar,
   LogOut,
+  Menu,
   MessageSquare,
   Shield,
   Sliders,
   Terminal,
   Users,
+  X,
 } from 'lucide-react';
 import { CompanionWidget } from './components/CompanionWidget';
 import { CustomizationView } from './components/CustomizationView';
@@ -50,6 +52,7 @@ import {
   subscribeOwnMembership,
   subscribePreferences,
   subscribeProactiveOffers,
+  subscribeSavedAvatars,
   subscribeSystemConfig,
   subscribeSystemPlans,
   subscribeThreads,
@@ -72,6 +75,7 @@ import type {
   GroupTask,
   MelissaExpression,
   ProactiveOffer,
+  SavedAvatar,
   SyncedDevice,
   SystemConfig,
   SystemPlan,
@@ -110,7 +114,13 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   voiceRate: 1.0,
   activeCustomVoiceId: '',
   activeCustomAvatarId: '',
+  activeSavedAvatarId: '',
   activeUserAvatarId: '',
+  customAvatarCrop: { zoom: 1, offsetX: 0, offsetY: 0 },
+  adultCustomizationEnabled: false,
+  reducedMotion: false,
+  largeText: false,
+  highContrast: false,
   accentColor: 'blue',
   userBio: '',
   customInstructions: '',
@@ -153,6 +163,8 @@ export default function App() {
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const [customVoices, setCustomVoices] = useState<CustomVoice[]>([]);
   const [customAvatars, setCustomAvatars] = useState<CustomAvatar[]>([]);
+  const [savedAvatars, setSavedAvatars] = useState<SavedAvatar[]>([]);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [customDisplayName, setCustomDisplayName] = useState<string>('');
   const [memories, setMemories] = useState<AdaptiveMemory[]>([]);
   const [proactiveOffers, setProactiveOffers] = useState<ProactiveOffer[]>([]);
@@ -325,6 +337,7 @@ export default function App() {
         }),
         subscribeCustomVoices(user.uid, (list) => setCustomVoices(list)),
         subscribeCustomAvatars(user.uid, (list) => setCustomAvatars(list)),
+        subscribeSavedAvatars(user.uid, (list) => setSavedAvatars(list)),
         subscribeMemories(user.uid, (items) => setMemories(items)),
         subscribeProactiveOffers(user.uid, (items) => setProactiveOffers(items)),
         subscribeThreads(user.uid, (list) => setThreads(list)),
@@ -417,6 +430,12 @@ export default function App() {
     document.documentElement.dataset.accent = preferences.accentColor || 'blue';
   }, [preferences.accentColor]);
 
+  useEffect(() => {
+    document.documentElement.dataset.textSize = preferences.largeText ? 'large' : 'default';
+    document.documentElement.dataset.contrast = preferences.highContrast ? 'high' : 'default';
+    document.documentElement.dataset.motion = preferences.reducedMotion ? 'reduced' : 'default';
+  }, [preferences.largeText, preferences.highContrast, preferences.reducedMotion]);
+
   const activeCustomVoice = useMemo(
     () =>
       preferences.activeCustomVoiceId
@@ -433,6 +452,14 @@ export default function App() {
           )?.imageDataUrl
         : undefined,
     [customAvatars, preferences.activeCustomAvatarId]
+  );
+
+  const activeSavedAvatar = useMemo(
+    () =>
+      preferences.activeSavedAvatarId && !activeCustomAvatarUrl
+        ? savedAvatars.find((a) => a.id === preferences.activeSavedAvatarId) || null
+        : null,
+    [savedAvatars, preferences.activeSavedAvatarId, activeCustomAvatarUrl]
   );
 
   const activeUserAvatarUrl = useMemo(
@@ -542,6 +569,8 @@ export default function App() {
       <CompanionWidget
         preferences={preferences}
         customAvatarUrl={activeCustomAvatarUrl}
+        customAvatarCrop={preferences.customAvatarCrop}
+        savedAvatar={activeSavedAvatar}
         systemConfig={systemConfig}
         proactiveOffers={proactiveOffers}
         currentExpression={liveExpression}
@@ -576,10 +605,13 @@ export default function App() {
             <MelissaAvatar2D
               avatarId={preferences.avatarId}
               customAvatarUrl={activeCustomAvatarUrl}
+              customAvatarCrop={preferences.customAvatarCrop}
+              savedAvatar={activeSavedAvatar}
               expression={liveExpression}
               assistantName={preferences.assistantName}
               isSpeaking={assistantSpeaking}
               paused={systemConfig.killSwitchActive}
+              reducedMotion={Boolean(preferences.reducedMotion)}
               size="xs"
             />
             <span className="text-base font-display font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 truncate">
@@ -698,6 +730,8 @@ export default function App() {
                   onSelectThread={setActiveThreadId}
                   preferences={preferences}
                   customAvatarUrl={activeCustomAvatarUrl}
+                  customAvatarCrop={preferences.customAvatarCrop}
+                  savedAvatar={activeSavedAvatar}
                   activeCustomVoice={activeCustomVoice}
                   memories={memories}
                   proactiveOffers={proactiveOffers}
@@ -777,6 +811,7 @@ export default function App() {
                   preferences={preferences}
                   customVoices={customVoices}
                   customAvatars={customAvatars}
+                  savedAvatars={savedAvatars}
                   devices={devices}
                   environment={environment}
                   systemConfig={systemConfig}
@@ -804,32 +839,127 @@ export default function App() {
         </main>
       </div>
 
-      {/* Compact Mobile Bottom Navigation (< 10% viewport height, safe-area aware) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 min-h-14 pb-[env(safe-area-inset-bottom)] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-7 z-30">
-        {NAV_ITEMS.map((item) => {
+      {/* Clean Mobile Bottom Navigation (5 ergonomic >=44px tap targets + More drawer) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 min-h-[60px] pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 z-30"
+      >
+        {(
+          [
+            { id: 'dialogue', label: 'Chat', icon: MessageSquare },
+            { id: 'customization', label: 'Avatar', icon: Sliders },
+            { id: 'memory', label: 'Memory', icon: Brain },
+            { id: 'collab', label: 'Groups', icon: Users },
+          ] as Array<{ id: ActiveSection; label: string; icon: typeof MessageSquare }>
+        ).map((item) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveSection(item.id)}
-              className={`min-h-[44px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+              onClick={() => {
+                setActiveSection(item.id);
+                setMobileMoreOpen(false);
+              }}
+              className={`min-h-[48px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                 active
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="truncate max-w-[64px]">{item.label.split(' ')[0]}</span>
+              <Icon className="w-5 h-5" />
+              <span>{item.label}</span>
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen((o) => !o)}
+          aria-expanded={mobileMoreOpen}
+          className={`min-h-[48px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            mobileMoreOpen || ['workspace', 'system', 'governance'].includes(activeSection)
+              ? 'text-blue-600 dark:text-blue-400'
+              : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          {mobileMoreOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          <span>More</span>
+        </button>
       </nav>
+
+      {/* Slide-up Mobile More Sheet */}
+      {mobileMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs flex items-end"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-2xl p-4 pb-20 space-y-2 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <p className="text-sm font-display font-semibold text-slate-900 dark:text-white">
+                More Workspace Sections
+              </p>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMobileMoreOpen(false)}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {(
+              [
+                { id: 'workspace', label: 'Google Workspace (Drive, Calendar, Mail)', icon: Calendar },
+                { id: 'system', label: 'System & Files Assistant', icon: Terminal },
+                { id: 'governance', label: 'Group & Rollout Settings', icon: Shield },
+              ] as Array<{ id: ActiveSection; label: string; icon: typeof MessageSquare }>
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setMobileMoreOpen(false);
+                  }}
+                  className={`w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false);
+                void handleSignOut();
+              }}
+              className="w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 mt-2"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {workspaceReady && (
         <CompanionWidget
           preferences={preferences}
           customAvatarUrl={activeCustomAvatarUrl}
+          customAvatarCrop={preferences.customAvatarCrop}
+          savedAvatar={activeSavedAvatar}
           systemConfig={systemConfig}
           proactiveOffers={proactiveOffers}
           currentExpression={liveExpression}

@@ -218,7 +218,9 @@ service cloud.firestore {
           'avatarId', 'personalityTone', 'outsideAppEnabled',
           'checkInTimes', 'checkInFrequencyMinutes', 'quietHoursStart', 'quietHoursEnd',
           'voicePitch', 'voiceRate', 'activeCustomVoiceId', 'activeCustomAvatarId',
-          'activeUserAvatarId', 'accentColor', 'userBio', 'customInstructions',
+          'activeSavedAvatarId', 'activeUserAvatarId', 'customAvatarCrop',
+          'adultCustomizationEnabled', 'reducedMotion', 'largeText', 'highContrast',
+          'accentColor', 'userBio', 'customInstructions',
           'updatedAt'
         ]) &&
         data.ownerId == userId &&
@@ -242,10 +244,62 @@ service cloud.firestore {
         (!('voiceRate' in data) || (data.voiceRate is number && data.voiceRate >= 0.5 && data.voiceRate <= 2.0)) &&
         (!('activeCustomVoiceId' in data) || (data.activeCustomVoiceId is string && data.activeCustomVoiceId.size() <= 128)) &&
         (!('activeCustomAvatarId' in data) || (data.activeCustomAvatarId is string && data.activeCustomAvatarId.size() <= 128)) &&
+        (!('activeSavedAvatarId' in data) || (data.activeSavedAvatarId is string && data.activeSavedAvatarId.size() <= 128)) &&
         (!('activeUserAvatarId' in data) || (data.activeUserAvatarId is string && data.activeUserAvatarId.size() <= 128)) &&
+        (!('customAvatarCrop' in data) || isValidAvatarCrop(data.customAvatarCrop)) &&
+        (!('adultCustomizationEnabled' in data) || data.adultCustomizationEnabled is bool) &&
+        (!('reducedMotion' in data) || data.reducedMotion is bool) &&
+        (!('largeText' in data) || data.largeText is bool) &&
+        (!('highContrast' in data) || data.highContrast is bool) &&
         (!('accentColor' in data) || data.accentColor in ['blue', 'violet', 'rose', 'emerald', 'amber', 'slate']) &&
         (!('userBio' in data) || (data.userBio is string && data.userBio.size() <= 500)) &&
         (!('customInstructions' in data) || (data.customInstructions is string && data.customInstructions.size() <= 1000)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAvatarCrop(crop) {
+      return crop is map &&
+        crop.keys().hasAll(['zoom', 'offsetX', 'offsetY']) &&
+        crop.keys().hasOnly(['zoom', 'offsetX', 'offsetY']) &&
+        crop.zoom is number && crop.zoom >= 1 && crop.zoom <= 2.6 &&
+        crop.offsetX is number && crop.offsetX >= -50 && crop.offsetX <= 50 &&
+        crop.offsetY is number && crop.offsetY >= -50 && crop.offsetY <= 50;
+    }
+
+    function isValidSavedAvatarVoice(v) {
+      return v is map &&
+        v.keys().hasAll(['voiceHint', 'voiceStyle', 'baseVoice', 'pitch', 'rate', 'stylePrompt']) &&
+        v.keys().hasOnly(['voiceHint', 'voiceStyle', 'baseVoice', 'pitch', 'rate', 'stylePrompt']) &&
+        v.voiceHint in ['feminine', 'masculine', 'neutral'] &&
+        v.voiceStyle in ['tsundere', 'caring', 'playful', 'calm', 'confident'] &&
+        v.baseVoice in ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'] &&
+        v.pitch is number && v.pitch >= 0.5 && v.pitch <= 1.5 &&
+        v.rate is number && v.rate >= 0.5 && v.rate <= 2.0 &&
+        v.stylePrompt is string && v.stylePrompt.size() <= 300;
+    }
+
+    function isValidSavedAvatar(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'assistantName', 'personalityTone', 'persona',
+          'isAdultProfile', 'config', 'voice', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'assistantName', 'personalityTone', 'persona',
+          'isAdultProfile', 'config', 'voice', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.assistantName is string && data.assistantName.size() >= 1 && data.assistantName.size() <= 40 &&
+        data.personalityTone in ['tsundere_warm', 'balanced_warm'] &&
+        data.persona in ['peer', 'chief_of_staff', 'technical', 'companion'] &&
+        data.isAdultProfile is bool &&
+        data.config is map && data.config.size() >= 10 && data.config.size() <= 50 &&
+        data.config.presentation in ['feminine', 'masculine', 'neutral'] &&
+        data.config.outfitStyle is string && data.config.outfitStyle.size() <= 30 &&
+        data.config.hairStyle is string && data.config.hairStyle.size() <= 30 &&
+        data.config.skinTone is string && data.config.skinTone.matches('^#[0-9a-fA-F]{6}$') &&
+        isValidSavedAvatarVoice(data.voice) &&
+        data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -532,7 +586,9 @@ service cloud.firestore {
             'avatarId', 'personalityTone', 'outsideAppEnabled',
             'checkInTimes', 'checkInFrequencyMinutes', 'quietHoursStart', 'quietHoursEnd',
             'voicePitch', 'voiceRate', 'activeCustomVoiceId', 'activeCustomAvatarId',
-            'activeUserAvatarId', 'accentColor', 'userBio', 'customInstructions',
+            'activeSavedAvatarId', 'activeUserAvatarId', 'customAvatarCrop',
+            'adultCustomizationEnabled', 'reducedMotion', 'largeText', 'highContrast',
+            'accentColor', 'userBio', 'customInstructions',
             'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
@@ -675,6 +731,28 @@ service cloud.firestore {
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
           incoming().diff(existing()).affectedKeys().hasOnly(['label']);
+        allow delete: if isValidId(userId) && isValidId(avatarId) && isOwner(userId);
+      }
+
+      // /users/{userId}/savedAvatars/{avatarId}
+      match /savedAvatars/{avatarId} {
+        allow get: if isValidId(userId) && isValidId(avatarId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(avatarId) && isOwner(userId) &&
+          isValidSavedAvatar(incoming(), userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(avatarId) && isOwner(userId) &&
+          isValidSavedAvatar(incoming(), userId) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'assistantName', 'personalityTone', 'persona',
+            'isAdultProfile', 'config', 'voice', 'updatedAt'
+          ]);
         allow delete: if isValidId(userId) && isValidId(avatarId) && isOwner(userId);
       }
     }

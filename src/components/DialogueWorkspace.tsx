@@ -78,6 +78,8 @@ interface DialogueWorkspaceProps {
   onSelectThread: (threadId: string | null) => void;
   preferences: UserPreferences;
   customAvatarUrl?: string;
+  customAvatarCrop?: import('../types').AvatarImageCrop;
+  savedAvatar?: import('../types').SavedAvatar | null;
   activeCustomVoice?: CustomVoice | null;
   memories: AdaptiveMemory[];
   proactiveOffers: ProactiveOffer[];
@@ -136,6 +138,8 @@ export function DialogueWorkspace({
   onSelectThread,
   preferences,
   customAvatarUrl,
+  customAvatarCrop,
+  savedAvatar,
   activeCustomVoice,
   memories,
   proactiveOffers,
@@ -1016,11 +1020,14 @@ export function DialogueWorkspace({
             <MelissaAvatar2D
               avatarId={preferences.avatarId}
               customAvatarUrl={customAvatarUrl}
+              customAvatarCrop={customAvatarCrop}
+              savedAvatar={savedAvatar}
               expression={liveExpression}
               assistantName={preferences.assistantName}
               isSpeaking={speakingId !== null}
               isThinking={sending || transcribing}
               paused={systemConfig.killSwitchActive}
+              reducedMotion={Boolean(preferences.reducedMotion)}
               size="md"
             />
             <div className="min-w-0 space-y-0.5">

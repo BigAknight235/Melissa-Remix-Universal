@@ -161,7 +161,13 @@
         "voiceRate": { "type": "number", "description": "Speech rate multiplier between 0.5 and 2.0" },
         "activeCustomVoiceId": { "type": "string", "maxLength": 128 },
         "activeCustomAvatarId": { "type": "string", "maxLength": 128 },
+        "activeSavedAvatarId": { "type": "string", "maxLength": 128 },
         "activeUserAvatarId": { "type": "string", "maxLength": 128 },
+        "customAvatarCrop": { "type": "object", "description": "Zoom and X/Y pan crop settings for uploaded assistant portrait" },
+        "adultCustomizationEnabled": { "type": "boolean" },
+        "reducedMotion": { "type": "boolean" },
+        "largeText": { "type": "boolean" },
+        "highContrast": { "type": "boolean" },
         "accentColor": { "type": "string", "enum": ["blue", "violet", "rose", "emerald", "amber", "slate"] },
         "userBio": { "type": "string", "maxLength": 500 },
         "customInstructions": { "type": "string", "maxLength": 1000 },
@@ -306,6 +312,24 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "label", "kind", "imageDataUrl", "createdAt"]
+    },
+    "SavedAvatar": {
+      "title": "SavedAvatar",
+      "description": "User-created customizable layered avatar preset with linked voice and personality",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "assistantName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "personalityTone": { "type": "string", "enum": ["tsundere_warm", "balanced_warm"] },
+        "persona": { "type": "string", "enum": ["peer", "chief_of_staff", "technical", "companion"] },
+        "isAdultProfile": { "type": "boolean" },
+        "config": { "type": "object", "description": "Parametric appearance configuration map" },
+        "voice": { "type": "object", "description": "Linked voice pitch, rate, hint, style, and base voice" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "assistantName", "personalityTone", "persona", "isAdultProfile", "config", "voice", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -380,6 +404,10 @@
     "/users/{userId}/customAvatars/{avatarId}": {
       "schema": { "$ref": "#/entities/CustomAvatar" },
       "description": "User-uploaded compressed assistant portraits and user profile photos"
+    },
+    "/users/{userId}/savedAvatars/{avatarId}": {
+      "schema": { "$ref": "#/entities/SavedAvatar" },
+      "description": "User-created layered character avatars with linked voice and personality settings"
     }
   }
 }

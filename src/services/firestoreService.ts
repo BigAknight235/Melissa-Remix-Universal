@@ -16,6 +16,9 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   MAX_LENGTHS,
   type AdaptiveMemory,
+  type AvatarAppearanceConfig,
+  type AvatarImageCrop,
+  type AvatarVoiceBinding,
   type CreatorLock,
   type CustomAvatar,
   type CustomAvatarKind,
@@ -35,7 +38,10 @@ import {
   type MemoryCategory,
   type NoteCategory,
   type OfferCategory,
+  type PersonaMode,
+  type PersonalityTone,
   type ProactiveOffer,
+  type SavedAvatar,
   type SystemConfig,
   type SystemPlan,
   type SyncedDevice,
@@ -45,6 +51,12 @@ import {
   type UserPreferences,
   type VoiceProfile,
 } from '../types';
+import { MELISSA_DEFAULT_PREFERENCES_PATCH } from '../constants/avatarCreator';
+import {
+  sanitizeAvatarConfig,
+  sanitizeAvatarCrop,
+  sanitizeVoiceBinding,
+} from '../utils/avatarConfig';
 
 function makeSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 9);
@@ -743,8 +755,14 @@ export async function updatePreferences(
   if (updates.activeCustomAvatarId !== undefined) {
     cleanUpdates.activeCustomAvatarId = updates.activeCustomAvatarId.slice(0, 128);
   }
+  if (updates.activeSavedAvatarId !== undefined) {
+    cleanUpdates.activeSavedAvatarId = updates.activeSavedAvatarId.slice(0, 128);
+  }
   if (updates.activeUserAvatarId !== undefined) {
     cleanUpdates.activeUserAvatarId = updates.activeUserAvatarId.slice(0, 128);
+  }
+  if (updates.customAvatarCrop !== undefined) {
+    cleanUpdates.customAvatarCrop = sanitizeAvatarCrop(updates.customAvatarCrop as AvatarImageCrop);
   }
   if (updates.userBio !== undefined) {
     cleanUpdates.userBio = updates.userBio.slice(0, MAX_LENGTHS.userBio);
@@ -941,6 +959,111 @@ export async function deleteCustomAvatar(uid: string, avatarId: string): Promise
   const path = `users/${uid}/customAvatars/${avatarId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'customAvatars', avatarId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function resetToMelissaDefault(uid: string): Promise<void> {
+  await updatePreferences(uid, MELISSA_DEFAULT_PREFERENCES_PATCH);
+}
+
+// Saved Layered Character Avatars subcollection
+export function subscribeSavedAvatars(
+  uid: string,
+  onData: (avatars: SavedAvatar[]) => void
+): Unsubscribe {
+  const path = `users/${uid}/savedAvatars`;
+  const q = query(collection(db, 'users', uid, 'savedAvatars'), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SavedAvatar, 'id'>),
+      }));
+      list.sort((a, b) => getMillis(b.updatedAt) - getMillis(a.updatedAt));
+      onData(list);
+    },
+    (error) => handleFirestoreError(error, OperationType.LIST, path)
+  );
+}
+
+export async function createSavedAvatar(
+  uid: string,
+  input: {
+    name: string;
+    assistantName: string;
+    personalityTone: PersonalityTone;
+    persona: PersonaMode;
+    isAdultProfile: boolean;
+    config: AvatarAppearanceConfig;
+    voice: AvatarVoiceBinding;
+  }
+): Promise<string> {
+  const id = makeSafeId('sav');
+  const path = `users/${uid}/savedAvatars/${id}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'savedAvatars', id), {
+      ownerId: uid,
+      name: (input.name.trim() || 'Custom Avatar').slice(0, MAX_LENGTHS.savedAvatarName),
+      assistantName: (input.assistantName.trim() || 'Melissa').slice(0, MAX_LENGTHS.assistantName),
+      personalityTone: input.personalityTone,
+      persona: input.persona,
+      isAdultProfile: Boolean(input.isAdultProfile),
+      config: sanitizeAvatarConfig(input.config),
+      voice: sanitizeVoiceBinding(input.voice),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateSavedAvatar(
+  uid: string,
+  avatarId: string,
+  updates: Partial<{
+    name: string;
+    assistantName: string;
+    personalityTone: PersonalityTone;
+    persona: PersonaMode;
+    isAdultProfile: boolean;
+    config: AvatarAppearanceConfig;
+    voice: AvatarVoiceBinding;
+  }>
+): Promise<void> {
+  const path = `users/${uid}/savedAvatars/${avatarId}`;
+  const clean: Record<string, unknown> = {};
+  if (updates.name !== undefined) {
+    clean.name = updates.name.trim().slice(0, MAX_LENGTHS.savedAvatarName) || 'Custom Avatar';
+  }
+  if (updates.assistantName !== undefined) {
+    clean.assistantName =
+      updates.assistantName.trim().slice(0, MAX_LENGTHS.assistantName) || 'Melissa';
+  }
+  if (updates.personalityTone !== undefined) clean.personalityTone = updates.personalityTone;
+  if (updates.persona !== undefined) clean.persona = updates.persona;
+  if (updates.isAdultProfile !== undefined) clean.isAdultProfile = Boolean(updates.isAdultProfile);
+  if (updates.config !== undefined) clean.config = sanitizeAvatarConfig(updates.config);
+  if (updates.voice !== undefined) clean.voice = sanitizeVoiceBinding(updates.voice);
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'savedAvatars', avatarId), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSavedAvatar(uid: string, avatarId: string): Promise<void> {
+  const path = `users/${uid}/savedAvatars/${avatarId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'savedAvatars', avatarId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }

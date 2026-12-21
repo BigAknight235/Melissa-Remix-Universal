@@ -5,16 +5,26 @@ import {
   getAvatarPreset,
   getAvatarSpeakingPortrait,
 } from '../constants/avatars';
-import type { AvatarPresetId, MelissaExpression } from '../types';
+import { sanitizeAvatarCrop } from '../utils/avatarConfig';
+import { CustomAvatarSVG } from './CustomAvatarSVG';
+import type {
+  AvatarImageCrop,
+  AvatarPresetId,
+  MelissaExpression,
+  SavedAvatar,
+} from '../types';
 
 interface MelissaAvatar2DProps {
   avatarId?: AvatarPresetId;
   customAvatarUrl?: string;
+  customAvatarCrop?: AvatarImageCrop;
+  savedAvatar?: SavedAvatar | null;
   expression?: MelissaExpression;
   assistantName?: string;
   isSpeaking?: boolean;
   isThinking?: boolean;
   paused?: boolean;
+  reducedMotion?: boolean;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'hero';
   showLabel?: boolean;
   className?: string;
@@ -49,11 +59,14 @@ const EXPRESSION_FILTER_CLASSES: Record<MelissaExpression, string> = {
 export function MelissaAvatar2D({
   avatarId = 'melissa_classic',
   customAvatarUrl,
+  customAvatarCrop,
+  savedAvatar,
   expression = 'neutral',
   assistantName = 'Melissa',
   isSpeaking = false,
   isThinking = false,
   paused = false,
+  reducedMotion = false,
   size = 'md',
   showLabel = false,
   className = '',
@@ -67,10 +80,13 @@ export function MelissaAvatar2D({
     ? 'thinking'
     : expression;
 
-  const isCustom = Boolean(customAvatarUrl);
+  const isLayered = Boolean(savedAvatar && !customAvatarUrl);
+  const isCustomUpload = Boolean(customAvatarUrl);
+  const isCustom = isLayered || isCustomUpload;
   const preset = getAvatarPreset(avatarId);
   const baseSrc = customAvatarUrl || getAvatarPortrait(avatarId, effectiveExpression);
   const talkingSrc = getAvatarSpeakingPortrait(avatarId);
+  const crop = sanitizeAvatarCrop(customAvatarCrop);
 
   // Preload the open-mouth speaking frame so frame swaps stay instantaneous
   useEffect(() => {
@@ -108,7 +124,7 @@ export function MelissaAvatar2D({
 
   const initials = (assistantName || 'M').slice(0, 1).toUpperCase();
   const adaptiveExpressionCss =
-    !paused && (isCustom || !preset.supportsFullExpressions)
+    !paused && (isCustomUpload || !preset.supportsFullExpressions)
       ? EXPRESSION_FILTER_CLASSES[effectiveExpression]
       : '';
 
@@ -118,39 +134,61 @@ export function MelissaAvatar2D({
         SIZE_CLASSES[size]
       } ${!paused && size !== 'xs' ? EXPRESSION_GLOW_CLASSES[effectiveExpression] : ''} ${className}`}
     >
-      <div
-        className={`w-full h-full relative transition-transform duration-300 ${
-          paused
-            ? 'grayscale opacity-75'
-            : isSpeaking
-            ? 'melissa-talk-cadence'
-            : 'melissa-breathe'
-        }`}
-      >
-        {!imgFailed ? (
-          <img
-            src={src}
-            alt={`${assistantName} (${expressionText})`}
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className={`w-full h-full ${
-              size === 'hero' ? 'object-cover object-top bg-[#b2bac7]' : 'object-cover object-top'
-            } transition-all duration-150 ${adaptiveExpressionCss}`}
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-rose-500/20 via-slate-800 to-purple-700/30 flex items-center justify-center text-white font-display font-bold text-xl">
-            {initials}
-          </div>
-        )}
+      {isLayered && savedAvatar ? (
+        <CustomAvatarSVG
+          config={savedAvatar.config}
+          expressionOverride={effectiveExpression}
+          isSpeaking={isSpeaking}
+          isThinking={isThinking}
+          paused={paused}
+          reducedMotion={reducedMotion}
+          label={`${assistantName} (${expressionText})`}
+        />
+      ) : (
+        <div
+          className={`w-full h-full relative transition-transform duration-300 ${
+            paused
+              ? 'grayscale opacity-75'
+              : reducedMotion
+              ? ''
+              : isSpeaking
+              ? 'melissa-talk-cadence'
+              : 'melissa-breathe'
+          }`}
+        >
+          {!imgFailed ? (
+            <img
+              src={src}
+              alt={`${assistantName} (${expressionText})`}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              style={
+                isCustomUpload
+                  ? {
+                      transform: `scale(${crop.zoom}) translate(${crop.offsetX}%, ${crop.offsetY}%)`,
+                      transformOrigin: 'center center',
+                    }
+                  : undefined
+              }
+              className={`w-full h-full ${
+                size === 'hero' ? 'object-cover object-top bg-[#b2bac7]' : 'object-cover object-top'
+              } transition-all duration-150 ${adaptiveExpressionCss}`}
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-rose-500/20 via-slate-800 to-purple-700/30 flex items-center justify-center text-white font-display font-bold text-xl">
+              {initials}
+            </div>
+          )}
 
-        {/* Lightweight periodic blink veil over upper portrait band for built-in portraits */}
-        {!isCustom && !paused && size !== 'xs' && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-[24%] h-[18%] bg-slate-950/20 melissa-blink-overlay"
-          />
-        )}
-      </div>
+          {/* Lightweight periodic blink veil over upper portrait band for built-in portraits */}
+          {!isCustom && !paused && !reducedMotion && size !== 'xs' && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-[24%] h-[18%] bg-slate-950/20 melissa-blink-overlay"
+            />
+          )}
+        </div>
+      )}
 
       {/* Speaking cadence visualizer */}
       {isSpeaking && !paused && (
@@ -179,7 +217,7 @@ export function MelissaAvatar2D({
             <p className="text-xs font-semibold text-white truncate">{assistantName}</p>
             <p className="text-[11px] text-slate-200 truncate">
               {expressionText}
-              {!preset.supportsFullExpressions && effectiveExpression !== 'neutral'
+              {!isLayered && !preset.supportsFullExpressions && effectiveExpression !== 'neutral'
                 ? ' · Mood Aura'
                 : ''}
             </p>

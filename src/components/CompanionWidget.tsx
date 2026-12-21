@@ -17,8 +17,10 @@ import { getAvatarPortrait } from '../constants/avatars';
 import { speakBrowserFallback, stopBrowserSpeech } from '../utils/audio';
 import { evaluateCheckInSchedule } from '../utils/checkInSchedule';
 import type {
+  AvatarImageCrop,
   MelissaExpression,
   ProactiveOffer,
+  SavedAvatar,
   SystemConfig,
   UserPreferences,
 } from '../types';
@@ -26,6 +28,8 @@ import type {
 interface CompanionWidgetProps {
   preferences: UserPreferences;
   customAvatarUrl?: string;
+  customAvatarCrop?: AvatarImageCrop;
+  savedAvatar?: SavedAvatar | null;
   systemConfig: SystemConfig;
   proactiveOffers: ProactiveOffer[];
   currentExpression: MelissaExpression;
@@ -38,6 +42,8 @@ interface CompanionWidgetProps {
 export function CompanionWidget({
   preferences,
   customAvatarUrl,
+  customAvatarCrop,
+  savedAvatar,
   systemConfig,
   proactiveOffers,
   currentExpression,
@@ -363,10 +369,13 @@ export function CompanionWidget({
               <MelissaAvatar2D
                 avatarId={preferences.avatarId}
                 customAvatarUrl={customAvatarUrl}
+                customAvatarCrop={customAvatarCrop}
+                savedAvatar={savedAvatar}
                 expression={companionExpression}
                 assistantName={assistantName}
                 isSpeaking={isSpeaking}
                 paused={systemConfig.killSwitchActive}
+                reducedMotion={Boolean(preferences.reducedMotion)}
                 size="md"
               />
               <div className="min-w-0">
@@ -471,9 +480,12 @@ export function CompanionWidget({
             <MelissaAvatar2D
               avatarId={preferences.avatarId}
               customAvatarUrl={customAvatarUrl}
+              customAvatarCrop={customAvatarCrop}
+              savedAvatar={savedAvatar}
               expression={companionExpression}
               assistantName={assistantName}
               isSpeaking={isSpeaking}
+              reducedMotion={Boolean(preferences.reducedMotion)}
               size="sm"
             />
             <div className="text-left min-w-0">
@@ -534,9 +546,12 @@ export function CompanionWidget({
               <MelissaAvatar2D
                 avatarId={preferences.avatarId}
                 customAvatarUrl={customAvatarUrl}
+                customAvatarCrop={customAvatarCrop}
+                savedAvatar={savedAvatar}
                 expression={companionExpression}
                 assistantName={assistantName}
                 isSpeaking={isSpeaking}
+                reducedMotion={Boolean(preferences.reducedMotion)}
                 size="md"
               />
               <div className="min-w-0 space-y-1">

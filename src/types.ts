@@ -30,6 +30,162 @@ export type OfferCategory =
   | 'system_check'
   | 'meeting_followup';
 
+export type AvatarPresentation = 'feminine' | 'masculine' | 'neutral';
+export type AvatarFaceShape = 'oval' | 'round' | 'heart' | 'sharp' | 'square';
+export type AvatarHairStyle =
+  | 'layered_default'
+  | 'long_waves'
+  | 'ponytail'
+  | 'twin_tails'
+  | 'messy_bun'
+  | 'bob'
+  | 'long_straight'
+  | 'short_crop'
+  | 'messy_short'
+  | 'undercut';
+export type AvatarHairColorMode = 'solid' | 'gradient' | 'two_tone';
+export type AvatarEyeShape = 'round' | 'almond' | 'cat' | 'sharp' | 'droopy';
+export type AvatarEyebrowStyle = 'soft' | 'arched' | 'straight' | 'bold' | 'short';
+export type AvatarNoseStyle = 'small' | 'refined' | 'classic' | 'button';
+export type AvatarFrecklesStyle = 'none' | 'light' | 'scattered';
+export type AvatarFacialHairStyle = 'none' | 'stubble' | 'short_beard' | 'full_beard' | 'goatee';
+export type AvatarOutfitStyle =
+  | 'hoodie'
+  | 'casual_cute'
+  | 'tomboy'
+  | 'office'
+  | 'fantasy'
+  | 'suit'
+  | 'athletic'
+  | 'fantasy_armor'
+  | 'streetwear'
+  | 'elegant_dress'
+  | 'maid_inspired'
+  | 'swimwear_style';
+export type AvatarLegwearStyle = 'none' | 'stockings' | 'thigh_highs';
+export type AvatarFootwearStyle = 'sneakers' | 'boots' | 'loafers' | 'heels';
+export type AvatarGlassesStyle = 'none' | 'round' | 'rectangular' | 'cat_eye' | 'sunglasses';
+export type AvatarEarringsStyle = 'none' | 'studs' | 'hoops' | 'drops';
+export type AvatarHairAccessoryStyle =
+  | 'none'
+  | 'ribbon'
+  | 'clips'
+  | 'headband'
+  | 'tiara'
+  | 'flower';
+export type AvatarJewelryStyle =
+  | 'none'
+  | 'necklace'
+  | 'choker'
+  | 'chain'
+  | 'watch'
+  | 'watch_and_chain';
+export type AvatarBackgroundStyle =
+  | 'studio_soft'
+  | 'sunset_glow'
+  | 'midnight_nebula'
+  | 'botanical_mist'
+  | 'pastel_sky'
+  | 'warm_linen'
+  | 'cyber_grid'
+  | 'solid';
+export type AvatarMoodPreset =
+  | 'happy'
+  | 'tsundere'
+  | 'caring'
+  | 'playful'
+  | 'focused'
+  | 'neutral'
+  | 'concerned';
+export type AvatarVoiceHint = 'feminine' | 'masculine' | 'neutral';
+export type AvatarVoiceStylePreset = 'tsundere' | 'caring' | 'playful' | 'calm' | 'confident';
+
+export interface AvatarImageCrop {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+export interface AvatarAppearanceConfig {
+  presentation: AvatarPresentation;
+  expression: AvatarMoodPreset;
+  faceShape: AvatarFaceShape;
+  skinTone: string;
+  jawline: number;
+  shoulderWidth: number;
+  waistWidth: number;
+  hipWidth: number;
+  legLength: number;
+  // Adult / 18+ tasteful body & glam sliders (locked when age gate disabled)
+  bustSize: number;
+  chestWidth: number;
+  armSize: number;
+  glamLevel: number;
+  lipstickIntensity: number;
+  lipstickColor: string;
+  eyelinerIntensity: number;
+  outfitFit: number;
+  // Hair
+  hairStyle: AvatarHairStyle;
+  hairLength: number;
+  hairColorMode: AvatarHairColorMode;
+  hairColorPrimary: string;
+  hairColorSecondary: string;
+  // Face details
+  eyeShape: AvatarEyeShape;
+  eyeSize: number;
+  eyeColorLeft: string;
+  eyeColorRight: string;
+  heterochromia: boolean;
+  eyebrowStyle: AvatarEyebrowStyle;
+  eyelashIntensity: number;
+  noseStyle: AvatarNoseStyle;
+  blushIntensity: number;
+  blushColor: string;
+  freckles: AvatarFrecklesStyle;
+  facialHair: AvatarFacialHairStyle;
+  // Outfit & Styling
+  outfitStyle: AvatarOutfitStyle;
+  outfitColorPrimary: string;
+  outfitColorSecondary: string;
+  legwear: AvatarLegwearStyle;
+  footwear: AvatarFootwearStyle;
+  // Accessories
+  glasses: AvatarGlassesStyle;
+  earrings: AvatarEarringsStyle;
+  hairAccessory: AvatarHairAccessoryStyle;
+  jewelry: AvatarJewelryStyle;
+  accessorySize: number;
+  accessoryOffsetY: number;
+  // Background
+  backgroundStyle: AvatarBackgroundStyle;
+  backgroundColorA: string;
+  backgroundColorB: string;
+}
+
+export interface AvatarVoiceBinding {
+  voiceHint: AvatarVoiceHint;
+  voiceStyle: AvatarVoiceStylePreset;
+  baseVoice: VoiceProfile;
+  pitch: number;
+  rate: number;
+  stylePrompt: string;
+}
+
+export interface SavedAvatar {
+  id: string;
+  ownerId: string;
+  name: string;
+  assistantName: string;
+  personalityTone: PersonalityTone;
+  persona: PersonaMode;
+  isAdultProfile: boolean;
+  config: AvatarAppearanceConfig;
+  voice: AvatarVoiceBinding;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
 export const MAX_LENGTHS = {
   killSwitchReason: 300,
   displayName: 80,
@@ -53,6 +209,7 @@ export const MAX_LENGTHS = {
   avatarDataUrl: 200000,
   userBio: 500,
   customInstructions: 1000,
+  savedAvatarName: 60,
 } as const;
 
 export interface SystemConfig {
@@ -173,7 +330,13 @@ export interface UserPreferences {
   voiceRate?: number;
   activeCustomVoiceId?: string;
   activeCustomAvatarId?: string;
+  activeSavedAvatarId?: string;
   activeUserAvatarId?: string;
+  customAvatarCrop?: AvatarImageCrop;
+  adultCustomizationEnabled?: boolean;
+  reducedMotion?: boolean;
+  largeText?: boolean;
+  highContrast?: boolean;
   accentColor?: AccentColor;
   userBio?: string;
   customInstructions?: string;
