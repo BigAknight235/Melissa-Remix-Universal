@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicitly authorized administrator record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "CreatorLock": {
+      "title": "CreatorLock",
+      "description": "Immutable creator UID lock binding kill-switch privileges strictly to the creator's UID and verified email",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "boundAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "creatorEmail", "boundAt"]
+    },
+    "KillSwitchLog": {
+      "title": "KillSwitchLog",
+      "description": "Immutable creator-only audit log recording who engaged or restored the universal kill switch, when, and why",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["engaged", "restored"] },
+        "triggeredByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "triggeredByEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "triggeredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "triggeredByUid", "triggeredByEmail", "reason", "triggeredAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global rollout stage, testing grounds, and creator-only kill switch configuration",
+      "type": "object",
+      "properties": {
+        "killSwitchActive": { "type": "boolean" },
+        "killSwitchReason": { "type": "string", "maxLength": 300 },
+        "rolloutStage": { "type": "string", "enum": ["group_beta", "public_access"] },
+        "allowedTestingGrounds": { "type": "array", "description": "Allowed testing device grounds: laptop, phone" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["killSwitchActive", "killSwitchReason", "rolloutStage", "allowedTestingGrounds", "updatedBy", "updatedAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Invited group member record for beta access, collaboration membership, and rollout management",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "testingDevice": { "type": "string", "enum": ["laptop", "phone"] },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "status", "testingDevice", "memberUid", "addedBy", "createdAt", "updatedAt"]
+    },
+    "GroupTask": {
+      "title": "GroupTask",
+      "description": "Shared collaborative task item for group members",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "assignedToName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "sourceMeetingId": { "type": "string", "maxLength": 128 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "memberUids": { "type": "array", "description": "Active group member UIDs allowed to collaborate on this task" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "status", "priority", "assignedToName", "dueDate", "sourceMeetingId", "createdByUid", "createdByName", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GroupNote": {
+      "title": "GroupNote",
+      "description": "Collaborative shared note document for group members",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["brainstorm", "architecture", "decision", "standup"] },
+        "content": { "type": "string", "maxLength": 12000 },
+        "pinned": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastEditedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "memberUids": { "type": "array", "description": "Active group member UIDs allowed to collaborate on this note" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "content", "pinned", "createdByUid", "lastEditedByName", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GroupMeeting": {
+      "title": "GroupMeeting",
+      "description": "Intelligent AI meeting summary with decisions, open questions, and action items",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "executiveSummary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "rawTranscript": { "type": "string", "maxLength": 15000 },
+        "keyDecisions": { "type": "array", "description": "Extracted decision strings" },
+        "openQuestions": { "type": "array", "description": "Extracted open question strings" },
+        "actionItems": { "type": "array", "description": "Structured action items extracted from meeting" },
+        "tasksSynced": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "memberUids": { "type": "array", "description": "Active group member UIDs allowed to view this meeting summary" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "executiveSummary", "rawTranscript", "keyDecisions", "openQuestions", "actionItems", "tasksSynced", "createdByUid", "createdByName", "memberUids", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII user workspace root profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "activeTestingGround": { "type": "string", "enum": ["laptop", "phone"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "activeTestingGround", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personalization, 2D avatar + voice preset, and outside-app check-in settings",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assistantName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "persona": { "type": "string", "enum": ["peer", "chief_of_staff", "technical", "companion"] },
+        "verbosity": { "type": "string", "enum": ["concise", "balanced", "detailed"] },
+        "voiceName": { "type": "string", "enum": ["Kore", "Puck", "Charon", "Fenrir", "Zephyr"] },
+        "voiceAutoSpeak": { "type": "boolean" },
+        "webGroundingEnabled": { "type": "boolean" },
+        "adaptiveLearningEnabled": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "testingGround": { "type": "string", "enum": ["laptop", "phone"] },
+        "avatarId": { "type": "string", "enum": ["melissa_classic", "silver_companion", "sage_engineer", "cobalt_scholar"] },
+        "personalityTone": { "type": "string", "enum": ["tsundere_warm", "balanced_warm"] },
+        "outsideAppEnabled": { "type": "boolean" },
+        "checkInTimes": { "type": "array", "description": "Up to 6 HH:MM check-in times" },
+        "checkInFrequencyMinutes": { "type": "number" },
+        "quietHoursStart": { "type": "string", "maxLength": 5 },
+        "quietHoursEnd": { "type": "string", "maxLength": 5 },
+        "voicePitch": { "type": "number", "description": "Voice pitch multiplier between 0.5 and 1.5" },
+        "voiceRate": { "type": "number", "description": "Speech rate multiplier between 0.5 and 2.0" },
+        "activeCustomVoiceId": { "type": "string", "maxLength": 128 },
+        "activeCustomAvatarId": { "type": "string", "maxLength": 128 },
+        "activeUserAvatarId": { "type": "string", "maxLength": 128 },
+        "accentColor": { "type": "string", "enum": ["blue", "violet", "rose", "emerald", "amber", "slate"] },
+        "userBio": { "type": "string", "maxLength": 500 },
+        "customInstructions": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "assistantName",
+        "persona",
+        "verbosity",
+        "voiceName",
+        "voiceAutoSpeak",
+        "webGroundingEnabled",
+        "adaptiveLearningEnabled",
+        "theme",
+        "testingGround",
+        "updatedAt"
+      ]
+    },
+    "AdaptiveMemory": {
+      "title": "AdaptiveMemory",
+      "description": "Learned or user-pinned adaptive context item",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["preference", "workflow", "context", "troubleshooting", "style"] },
+        "fact": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "source": { "type": "string", "enum": ["learned", "manual"] },
+        "confidence": { "type": "number" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "fact", "source", "confidence", "pinned", "createdAt", "updatedAt"]
+    },
+    "ProactiveOffer": {
+      "title": "ProactiveOffer",
+      "description": "Predicted upcoming user need and proactive assistance recommendation",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["task_prep", "workflow_shortcut", "research_brief", "system_check", "meeting_followup"] },
+        "confidence": { "type": "number" },
+        "suggestedPrompt": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "rationale", "category", "confidence", "suggestedPrompt", "status", "createdAt", "updatedAt"]
+    },
+    "DialogueThread": {
+      "title": "DialogueThread",
+      "description": "Cross-platform synced conversation thread",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "focusArea": { "type": "string", "enum": ["general", "research", "coding", "system", "writing", "scheduling"] },
+        "deviceOrigin": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "messageCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "focusArea", "deviceOrigin", "messageCount", "createdAt", "updatedAt"]
+    },
+    "DialogueMessage": {
+      "title": "DialogueMessage",
+      "description": "Individual message turn within a synced conversation thread",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "inputMode": { "type": "string", "enum": ["text", "voice"] },
+        "deviceContext": { "type": "string", "maxLength": 200 },
+        "expression": { "type": "string", "enum": ["neutral", "happy", "teasing", "caring", "thinking", "concerned"] },
+        "sources": { "type": "array", "description": "Optional grounded search citation links" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "threadId", "role", "content", "inputMode", "deviceContext", "createdAt"]
+    },
+    "SyncedDevice": {
+      "title": "SyncedDevice",
+      "description": "Registered desktop or mobile device session for environmental awareness and cross-platform sync",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "platformType": { "type": "string", "enum": ["laptop", "phone", "tablet"] },
+        "osVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "browserInfo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "testingGround": { "type": "boolean" },
+        "lastSyncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deviceName", "platformType", "osVersion", "browserInfo", "timezone", "testingGround", "lastSyncedAt"]
+    },
+    "SystemPlan": {
+      "title": "SystemPlan",
+      "description": "Generated file organization or OS troubleshooting plan",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "kind": { "type": "string", "enum": ["file_organization", "troubleshooting"] },
+        "targetOs": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "scriptContent": { "type": "string", "maxLength": 10000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "kind", "targetOs", "summary", "scriptContent", "createdAt"]
+    },
+    "CustomVoice": {
+      "title": "CustomVoice",
+      "description": "User-created voice profile combining a base Gemini voice, vocal style prompt, pitch, and speech rate",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "baseVoice": { "type": "string", "enum": ["Kore", "Puck", "Charon", "Fenrir", "Zephyr"] },
+        "stylePrompt": { "type": "string", "maxLength": 300 },
+        "pitch": { "type": "number" },
+        "rate": { "type": "number" },
+        "description": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "baseVoice", "stylePrompt", "pitch", "rate", "description", "createdAt", "updatedAt"]
+    },
+    "CustomAvatar": {
+      "title": "CustomAvatar",
+      "description": "User-uploaded compressed assistant portrait or user profile avatar",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["assistant", "user"] },
+        "imageDataUrl": { "type": "string", "minLength": 20, "maxLength": 200000, "pattern": "^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "kind", "imageDataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin records"
+    },
+    "/systemConfig/creatorLock": {
+      "schema": { "$ref": "#/entities/CreatorLock" },
+      "description": "Immutable creator UID lock for universal kill switch enforcement"
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global rollout state and creator-only kill switch"
+    },
+    "/killSwitchLogs/{logId}": {
+      "schema": { "$ref": "#/entities/KillSwitchLog" },
+      "description": "Creator-only immutable audit log of kill switch activations and restorations"
+    },
+    "/groupMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Group beta roster and device testing assignments"
+    },
+    "/groupTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/GroupTask" },
+      "description": "Shared collaborative task list for group members"
+    },
+    "/groupNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/GroupNote" },
+      "description": "Shared collaborative notes for group members"
+    },
+    "/groupMeetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/GroupMeeting" },
+      "description": "AI-summarized group meetings with action items"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII user workspace profile"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Assistant personalization, 2D face+voice preset, and outside-app check-in settings"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/AdaptiveMemory" },
+      "description": "Adaptive learning facts and behavioral cues"
+    },
+    "/users/{userId}/proactiveOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/ProactiveOffer" },
+      "description": "Predicted upcoming needs and proactive assistance offers"
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/DialogueThread" },
+      "description": "Cross-platform synced conversation threads"
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DialogueMessage" },
+      "description": "Conversation messages inside a thread"
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/SyncedDevice" },
+      "description": "Synced laptop/mobile device contexts"
+    },
+    "/users/{userId}/systemPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SystemPlan" },
+      "description": "Saved file organization and troubleshooting guides"
+    },
+    "/users/{userId}/customVoices/{voiceId}": {
+      "schema": { "$ref": "#/entities/CustomVoice" },
+      "description": "User-created custom voice profiles"
+    },
+    "/users/{userId}/customAvatars/{avatarId}": {
+      "schema": { "$ref": "#/entities/CustomAvatar" },
+      "description": "User-uploaded compressed assistant portraits and user profile photos"
+    }
+  }
+}

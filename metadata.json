@@ -1,0 +1,10 @@
+{
+  "name": "Melissa ",
+  "description": "Personal AI assistant with adaptive learning, voice commands, system troubleshooting, cross-platform sync, and group-to-public rollout controls.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
